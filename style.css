@@ -1753,3 +1753,19 @@ button {
 .meter-segs i{height:12px;border-radius:2px;background:rgba(148,163,184,.12)}
 .small-note{font-size:.82rem;margin-top:14px;line-height:1.6}
 .muted-text{color:var(--text-muted)}
+
+/* ===== 開新專案 ===== */
+.header-actions{display:flex;gap:10px;flex-wrap:wrap}
+.nav-item--new{border:1px dashed var(--border-hud);color:var(--neon-cyan)}
+.nav-item--new .nav-item-icon{font-size:1.1rem;font-weight:700}
+.new-project-card{padding:22px;max-width:720px}
+.new-project-card .field-group{margin-bottom:16px}
+.new-project-card textarea.hud-input{resize:vertical;min-height:140px;width:100%;font:inherit;line-height:1.6}
+.icon-choices{display:flex;flex-wrap:wrap;gap:8px}
+.icon-choice{width:44px;height:44px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-input);font-size:1.3rem;cursor:pointer}
+.icon-choice[aria-pressed="true"]{border-color:var(--neon-cyan);box-shadow:var(--glow-cyan)}
+.radio-list{display:flex;flex-direction:column;gap:8px}
+.radio-row{display:flex;align-items:center;gap:10px;color:var(--text-secondary);cursor:pointer;min-height:36px}
+.radio-row input{accent-color:var(--neon-cyan);width:18px;height:18px}
+.form-msg{color:var(--status-pending);min-height:1.2em}
+.confirm-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:.85rem}

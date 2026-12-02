@@ -213,6 +213,7 @@
     if (rawHash === 'overview') return { view: 'overview' };
     if (rawHash === 'usage') return { view: 'usage' };
     if (rawHash === 'commands') return { view: 'commands' };
+    if (rawHash === 'new') return { view: 'new' };
 
     if (rawHash.startsWith('project/')) {
       const projectId = decodeURIComponent(rawHash.slice('project/'.length));
@@ -352,6 +353,10 @@
           </p>
           <div class="nav-list">
             ${projectLinks}
+            <a href="#new" class="nav-item nav-item--new ${route.view === 'new' ? 'is-active' : ''}">
+              <span class="nav-item-icon" aria-hidden="true">＋</span>
+              <span class="nav-item-label">開新專案</span>
+            </a>
           </div>
         </nav>
 
@@ -414,6 +419,10 @@
             <button type="button" class="btn btn-ghost btn-sm" data-action="close-drawer">關閉</button>
           </div>
           <div class="mobile-project-list">
+            <a href="#new" class="nav-item nav-item--new" data-action="close-drawer">
+              <span class="nav-item-icon" aria-hidden="true">＋</span>
+              <span class="nav-item-label">開新專案</span>
+            </a>
             ${drawerLinks}
           </div>
         </section>
@@ -573,7 +582,7 @@
           <h1 class="page-title">指揮中心總覽</h1>
           <p class="page-subtitle">掌握所有 AI 開發專案進度、自動排程狀態與最新更新紀錄</p>
         </div>
-        <a href="#commands" class="btn btn-primary">前往指令匣</a>
+        <div class="header-actions"><a href="#new" class="btn">＋ 開新專案</a><a href="#commands" class="btn btn-primary">前往指令匣</a></div>
       </header>
 
       <section class="kpi-grid" aria-label="關鍵數據指標">
@@ -1095,6 +1104,32 @@
   /* =========================================================
    * 畫面 6：指令匣
    * ========================================================= */
+  function renderNewProject() {
+    const icons = ['📁','🌐','📱','📊','🎓','⛪','🙏','🎙️','📝','🧭','🎨','🛠️'];
+    const access = ['需登入（只有我）','需登入（我和同工）','公開給拿到網址的人','先不用上線，我自己看就好'];
+    return `
+      <header class="page-header"><div><h1 class="page-title">開新專案</h1>
+        <p class="page-subtitle">寫下想做的東西，AI 會建立專案資料夾、加進指揮中心，然後開始動工。</p></div></header>
+      <section class="glass-card hud-corner panel-card new-project-card">
+        <form id="new-project-form" novalidate>
+          <div class="field-group"><label class="field-label" for="np-name">專案名稱 *</label>
+            <input id="np-name" class="hud-input" type="text" maxlength="40" placeholder="例如：小組長牧養紀錄 App"></div>
+          <div class="field-group"><span class="field-label">圖示</span>
+            <div class="icon-choices">${icons.map((i, n) => `<button type="button" class="icon-choice" aria-pressed="${n === 0}">${i}</button>`).join('')}</div>
+            <input type="hidden" id="np-icon" value="📁"></div>
+          <div class="field-group"><label class="field-label" for="np-goal">想做什麼？ *</label>
+            <textarea id="np-goal" class="hud-input" rows="6" placeholder="越具體越好：要解決什麼問題、有哪些功能、手機還是電腦用、有沒有參考的網站或檔案（檔案可以之後在 Claude App 傳）。"></textarea></div>
+          <div class="field-group"><label class="field-label" for="np-users">給誰用？</label>
+            <input id="np-users" class="hud-input" type="text" placeholder="例如：自己、學生事工同工、小組長、家長"></div>
+          <div class="field-group"><span class="field-label">網址與權限</span>
+            <div class="radio-list">${access.map((a, n) => `<label class="radio-row"><input type="radio" name="np-access" value="${a}" ${n === 0 ? 'checked' : ''}> ${a}</label>`).join('')}</div></div>
+          <p class="muted-text small-note">送出後約 2 分鐘內開始。AI 會先建好資料夾並把專案加到左邊清單；第一次把網站公開上線前，會先停下來請你確認。</p>
+          <p id="np-msg" class="form-msg" role="status" aria-live="polite"></p>
+          <button type="submit" class="btn btn-primary">建立新專案</button>
+        </form>
+      </section>`;
+  }
+
   function renderCommands(data) {
     const projects = data.projects || [];
     const projectMap = new Map(projects.map((p) => [p.id, p]));
@@ -1165,6 +1200,7 @@
                         <div class="command-result ${resultVariant}">
                           <span class="command-result-label">${resultHeading}</span>
                           <span>${escapeHtml(cmd.result)}</span>
+                          ${cmd.status === 'confirm' ? `<div class="confirm-actions"><button type="button" class="btn btn-primary btn-sm" data-action="confirm-cmd" data-id="${escapeHtml(cmd.id)}">確認，繼續做</button><span class="muted-text">按下後會送出一筆「同意」指令接著執行</span></div>` : ''}
                         </div>
                       `
                       : ''
@@ -1290,6 +1326,8 @@
       screenHtml = renderUsage(state.data);
     } else if (route.view === 'commands') {
       screenHtml = renderCommands(state.data);
+    } else if (route.view === 'new') {
+      screenHtml = renderNewProject();
     } else {
       screenHtml = renderOverview(state.data);
     }
@@ -1331,6 +1369,31 @@
           state.projectCommandNotice = { projectId, text };
           await refresh();
         }).catch((e) => { alert('送出失敗：' + (e.message || e)); if (btn) { btn.disabled = false; btn.textContent = '送出指令'; } });
+      });
+    }
+
+    const newForm = document.getElementById('new-project-form');
+    if (newForm) {
+      document.querySelectorAll('.icon-choice').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('.icon-choice').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+        b.setAttribute('aria-pressed', 'true'); document.getElementById('np-icon').value = b.textContent.trim();
+      }));
+      newForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const v = (id) => (document.getElementById(id)?.value || '').trim();
+        const name = v('np-name'), goal = v('np-goal'), users = v('np-users'), icon = v('np-icon') || '📁';
+        const access = newForm.querySelector('input[name=np-access]:checked')?.value || '需登入（只有我）';
+        const msg = document.getElementById('np-msg');
+        if (!name || !goal) { msg.textContent = '請填「專案名稱」和「想做什麼」。'; return; }
+        const btn = newForm.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '送出中…';
+        const text = `【新專案】\n名稱：${name}\n圖示：${icon}\n想做什麼：${goal}\n給誰用：${users || '（未填）'}\n網址與權限：${access}`;
+        try {
+          await addCommand('', text);
+          await refresh();
+          navigate('#commands');
+        } catch (e) {
+          msg.textContent = '送出失敗：' + (e.message || e); btn.disabled = false; btn.textContent = '建立新專案';
+        }
       });
     }
 
@@ -1388,6 +1451,13 @@
         } else if (action === 'filter-commands') {
           state.commandFilter = el.getAttribute('data-filter') || 'all';
           renderCurrentRoute();
+        } else if (action === 'confirm-cmd') {
+          const c = (state.data?.commands || []).find((x) => x.id === el.getAttribute('data-id'));
+          if (!c) return;
+          if (!confirm('確定同意 AI 執行這一步嗎？')) return;
+          el.disabled = true; el.textContent = '送出中…';
+          addCommand(c.project || '', `【確認】我同意上一筆需要確認的動作，請繼續執行。\n原本的指令：${c.text}\n你當時的回報：${(c.result || '').slice(0, 1500)}`)
+            .then(() => refresh()).catch((e) => { alert('送出失敗：' + (e.message || e)); el.disabled = false; el.textContent = '確認，繼續做'; });
         } else if (action === 'reload') {
           init();
         }
