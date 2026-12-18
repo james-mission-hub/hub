@@ -24,6 +24,11 @@
       dotClass: 'status-dot--pending',
       badgeClass: 'status-badge--pending',
       label: '建置中'
+    },
+    hidden: {
+      dotClass: 'status-dot--pending',
+      badgeClass: 'status-badge--pending',
+      label: '已封存'
     }
   };
 
@@ -476,7 +481,7 @@
    * 畫面 3：總覽
    * ========================================================= */
   function renderOverview(data) {
-    const projects = data.projects || [];
+    const projects = (data.projects || []).filter((p) => p.status !== 'hidden');
     const schedules = data.schedules || [];
     const liveCount = projects.filter((p) => p.status === 'live').length;
     const totalTodos = projects.reduce((sum, p) => sum + (p.todos ? p.todos.length : 0), 0);
@@ -484,6 +489,35 @@
 
     const claudeDays = data.usage?.claude?.days || [];
     const latestClaudeDay = claudeDays[claudeDays.length - 1] || ['—', 0];
+
+    // AI 用量指針儀表板
+    const rows = data.usageRows || [];
+    const sumU = (src, field, days) => seriesOf(rows, src, field, days).reduce((s, d) => s + d[1], 0);
+    const c14 = seriesOf(rows, 'claude', 'tokens', 14);
+    const g14 = seriesOf(rows, 'gemini', 'tokens', 14);
+    const a14 = seriesOf(rows, 'antigravity', 'tasks', 14);
+    const c30 = seriesOf(rows, 'claude', 'tokens', 30);
+    const g30 = seriesOf(rows, 'gemini', 'tokens', 30);
+    const cToday = c14[13][1], gToday = g14[13][1];
+    const a7 = sumU('antigravity', 'tasks', 7);
+    const aMin7 = sumU('antigravity', 'minutes', 7);
+    const fmtN = (v) => (v >= 10 ? formatTokens(v) : String(Math.round(v * 10) / 10));
+    const fmtI = (v) => String(Math.round(v));
+    const ovGauges = [
+      { id: 'ogc', title: 'Claude', sub: '今日', value: cToday, max: niceMax(Math.max(...c30.map((d) => d[1]), cToday) * 1.05), unit: 'tokens', fmt: fmtN, c1: '#22d3ee', c2: '#38bdf8',
+        foot: `近 7 天 ${formatTokens(sumU('claude', 'tokens', 7))}`, spark: sparkSvg(c14, '#22d3ee') },
+      { id: 'ogg', title: 'Gemini', sub: '今日', value: gToday, max: niceMax(Math.max(...g30.map((d) => d[1]), gToday, 1000) * 1.05), unit: 'tokens', fmt: fmtN, c1: '#818cf8', c2: '#a78bfa',
+        foot: `近 7 天 ${formatTokens(sumU('gemini', 'tokens', 7))}`, spark: sparkSvg(g14, '#a78bfa') },
+      { id: 'oga', title: 'Antigravity', sub: '近 7 天', value: a7, max: niceMax(Math.max(5, a7 * 1.3)), unit: '件工作', fmt: fmtI, c1: '#10b981', c2: '#34d399',
+        foot: `共 ${Math.round(aMin7)} 分鐘`, spark: sparkSvg(a14, '#34d399') }
+    ];
+    const ovGaugesHtml = ovGauges.map((g) => `
+      <article class="glass-card hud-corner gauge-card">
+        <div class="gauge-head"><span class="gauge-title">${g.title}</span><span class="gauge-sub">${g.sub}</span></div>
+        ${gaugeSvg(g)}
+        <div class="gauge-foot mono">${escapeHtml(g.foot)}</div>
+        <div class="gauge-spark"><span>近 14 天</span>${g.spark}</div>
+      </article>`).join('');
 
     const mergedLogs = projects
       .flatMap((proj) =>
@@ -609,6 +643,16 @@
           <span class="kpi-value kpi-value--purple display-num">${formatTokens(latestClaudeDay[1])}</span>
           <span class="kpi-note mono">${formatShortDate(latestClaudeDay[0])} tokens</span>
         </article>
+      </section>
+
+      <section class="section-block" aria-labelledby="overview-ai-title">
+        <div class="section-heading">
+          <h2 id="overview-ai-title" class="section-title">AI 用量</h2>
+          <a href="#usage" class="btn btn-sm">完整儀表板 →</a>
+        </div>
+        <div class="gauge-grid">
+          ${ovGaugesHtml}
+        </div>
       </section>
 
       <section class="section-block" aria-labelledby="overview-projects-title">
